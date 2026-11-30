@@ -10,6 +10,7 @@ import { TIMEZONE } from '@/lib/timezone'; // Omitted from this sample: app time
 import { recalculateResponseTime } from '@/lib/responseTime'; // Omitted from this sample: worker response-time stats.
 import { createNotification } from '@/lib/notifications'; // Omitted from this sample: in-app notifications.
 import { sendAdminNotification } from '@/lib/email/adminNotifications'; // Omitted from this sample: internal admin alert emails.
+import { getVerifiedUserId } from '@/lib/auth/server-auth';
 
 function getStripe() {
   return new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -52,9 +53,9 @@ export async function POST(
       }
     );
 
-    const { data: { session } } = await supabase.auth.getSession();
+    const authUserId = await getVerifiedUserId(supabase);
 
-    if (!session) {
+    if (!authUserId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -70,7 +71,7 @@ export async function POST(
     }
 
     // Verify worker owns this booking
-    if (booking.worker_id !== session.user.id) {
+    if (booking.worker_id !== authUserId) {
       return NextResponse.json({ error: 'Not authorized to confirm this booking' }, { status: 403 });
     }
 
@@ -235,7 +236,7 @@ export async function POST(
     }
 
     // Recalculate average response time (non-blocking)
-    recalculateResponseTime(supabaseAdmin, session.user.id).catch(() => {});
+    recalculateResponseTime(supabaseAdmin, authUserId).catch(() => {});
 
     return NextResponse.json({ success: true });
 

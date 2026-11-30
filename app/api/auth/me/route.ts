@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { getVerifiedUserId } from '@/lib/auth/server-auth';
 
 export async function GET() {
   try {
@@ -28,11 +29,9 @@ export async function GET() {
     );
 
     // Get current session
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const userId = await getVerifiedUserId(supabase);
 
-    if (!session) {
+    if (!userId) {
       return NextResponse.json({ user: null });
     }
 
@@ -40,7 +39,7 @@ export async function GET() {
     const { data: profile, error } = await supabase
       .from('profiles')
       .select('id, email, first_name, last_name, phone_number, role, status, profile_photo_url')
-      .eq('id', session.user.id)
+      .eq('id', userId)
       .single();
 
     if (error || !profile) {

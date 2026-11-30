@@ -4,6 +4,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { getVerifiedUser } from './server-auth';
 
 /**
  * Check if user is authenticated and get their role
@@ -35,20 +36,20 @@ export async function getAuthenticatedUser() {
     }
   );
 
-  const { data: { session } } = await supabase.auth.getSession();
+  const user = await getVerifiedUser(supabase);
 
-  if (!session) return null;
+  if (!user) return null;
 
   // Get user profile to determine role
   const { data: profile } = await supabase
     .from('profiles')
     .select('id, role, first_name, last_name, email')
-    .eq('id', session.user.id)
+    .eq('id', user.id)
     .single();
 
   return {
-    id: session.user.id,
-    email: session.user.email,
+    id: user.id,
+    email: user.email,
     profile: profile || null,
   };
 }

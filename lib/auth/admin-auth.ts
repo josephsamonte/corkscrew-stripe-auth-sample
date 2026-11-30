@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { getVerifiedUser } from './server-auth';
 
 /**
  * Verify that the current request is from an authenticated admin user.
@@ -24,13 +25,13 @@ export async function verifyAdminRequest(): Promise<{ authorized: boolean; error
     }
   );
 
-  const { data: { session } } = await supabase.auth.getSession();
+  const user = await getVerifiedUser(supabase);
 
-  if (!session) {
+  if (!user) {
     return { authorized: false, error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }
 
-  if (!isAdminEmail(session.user?.email)) {
+  if (!isAdminEmail(user.email)) {
     return { authorized: false, error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
 

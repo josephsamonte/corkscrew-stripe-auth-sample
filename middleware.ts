@@ -38,10 +38,12 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const { data: { session } } = await supabase.auth.getSession();
+  // getClaims() verifies the access token (getSession() trusts the cookie as-is)
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const isSignedIn = !claimsError && !!claimsData?.claims?.sub;
 
   // If no session on a protected route, redirect to login
-  if (!session && (pathname.startsWith('/host') || pathname.startsWith('/worker') || pathname.startsWith('/admin'))) {
+  if (!isSignedIn && (pathname.startsWith('/host') || pathname.startsWith('/worker') || pathname.startsWith('/admin'))) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);

@@ -71,18 +71,36 @@ export async function POST(request: NextRequest) {
         console.log(`Unhandled event type: ${event.type}`);
     }
 
-    // 4. Always return 200 to acknowledge receipt
+    // 4. Return 200 to acknowledge receipt (handled, ignored, or unknown event types)
     return NextResponse.json({ received: true }, { status: 200 });
 
   } catch (error) {
     console.error("Webhook handler error:", error);
 
-    // Still return 200 to prevent Stripe from retrying
+    // Return 500 so Stripe retries the event (e.g. during a short database outage)
     return NextResponse.json(
-      { error: "Internal error", received: true },
-      { status: 200 }
+      { error: "Webhook handler failed" },
+      { status: 500 }
     );
   }
+}
+
+// PostgREST error code returned by .single() when zero rows match
+const NOT_FOUND_CODE = "PGRST116";
+
+// Throws on real database errors so the outer catch returns 500 and Stripe retries.
+// Returns true when the row simply does not exist (expected, e.g. hours-adjustment
+// PaymentIntents stored in additional_stripe_payment_intent_id).
+function isNotFound(fetchError: any, row: unknown, context: string): boolean {
+  if (fetchError && fetchError.code !== NOT_FOUND_CODE) {
+    console.error(`Database error while fetching ${context}:`, fetchError);
+    throw new Error(`Database error while fetching ${context}`);
+  }
+  if (fetchError || !row) {
+    console.log(`${context} not found - nothing to do`);
+    return true;
+  }
+  return false;
 }
 
 // ============================================================================
@@ -122,35 +140,42 @@ async function handlePaymentSuccess(
     .eq("stripe_payment_intent_id", paymentIntent.id)
     .single();
 
-  if (fetchError || !booking) {
-    console.error(`Booking not found for payment intent ${paymentIntent.id}:`, fetchError);
+  if (isNotFound(fetchError, booking, `Booking for payment intent ${paymentIntent.id}`)) {
     return;
   }
 
-  // IDEMPOTENCY CHECK: If already marked as paid, skip
+  // IDEMPOTENCY CHECK (fast path): If already marked as paid, skip
   if (booking.payment_status === "paid") {
     console.log(`Booking ${booking.id} already marked as paid (idempotent)`);
     return;
   }
 
-  // Update booking to paid status
+  // Update booking to paid status. The .neq() makes this conditional, so only
+  // one of two concurrent deliveries can update the row and send the email.
   const now = new Date().toISOString();
-  const { error: updateError } = await supabase
+  const { data: updatedRows, error: updateError } = await supabase
     .from("bookings")
     .update({
       payment_status: "paid",
       updated_at: now,
     })
-    .eq("id", booking.id);
+    .eq("id", booking.id)
+    .neq("payment_status", "paid")
+    .select("id");
 
   if (updateError) {
     console.error(`Failed to update booking ${booking.id}:`, updateError);
+    throw new Error(`Failed to update booking ${booking.id}`);
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    console.log(`Booking ${booking.id} already marked as paid (idempotent)`);
     return;
   }
 
   console.log(`Booking ${booking.id} marked as paid`);
 
-  // Send confirmation emails
+  // Send confirmation emails (only when this delivery performed the update)
   await sendPaymentConfirmationEmails(booking, paymentIntent, supabase);
 }
 
@@ -170,20 +195,32 @@ async function handlePaymentFailure(
     .eq("stripe_payment_intent_id", paymentIntent.id)
     .single();
 
-  if (fetchError || !booking) {
-    console.error(`Booking not found for failed payment ${paymentIntent.id}`);
+  if (isNotFound(fetchError, booking, `Booking for failed payment ${paymentIntent.id}`)) {
     return;
   }
 
-  const { error: updateError } = await supabase
+  // Never downgrade a paid booking (events can arrive out of order)
+  if (booking.payment_status === "paid") {
+    console.log(`Booking ${booking.id} already paid - payment_failed event ignored`);
+    return;
+  }
+
+  const { data: updatedRows, error: updateError } = await supabase
     .from("bookings")
     .update({
       payment_status: "pending",
     })
-    .eq("id", booking.id);
+    .eq("id", booking.id)
+    .neq("payment_status", "paid")
+    .select("id");
 
   if (updateError) {
     console.error(`Failed to update booking ${booking.id} status:`, updateError);
+    throw new Error(`Failed to update booking ${booking.id} status`);
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    console.log(`Booking ${booking.id} already paid - payment_failed event ignored`);
     return;
   }
 
@@ -206,20 +243,32 @@ async function handlePaymentCanceled(
     .eq("stripe_payment_intent_id", paymentIntent.id)
     .single();
 
-  if (fetchError || !booking) {
-    console.error(`Booking not found for canceled payment ${paymentIntent.id}`);
+  if (isNotFound(fetchError, booking, `Booking for canceled payment ${paymentIntent.id}`)) {
     return;
   }
 
-  const { error: updateError } = await supabase
+  // Never downgrade a paid booking (events can arrive out of order)
+  if (booking.payment_status === "paid") {
+    console.log(`Booking ${booking.id} already paid - payment_intent.canceled event ignored`);
+    return;
+  }
+
+  const { data: updatedRows, error: updateError } = await supabase
     .from("bookings")
     .update({
       payment_status: "pending",
     })
-    .eq("id", booking.id);
+    .eq("id", booking.id)
+    .neq("payment_status", "paid")
+    .select("id");
 
   if (updateError) {
     console.error(`Failed to update booking ${booking.id} status:`, updateError);
+    throw new Error(`Failed to update booking ${booking.id} status`);
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    console.log(`Booking ${booking.id} already paid - payment_intent.canceled event ignored`);
     return;
   }
 
@@ -244,8 +293,7 @@ async function handleAccountUpdated(
     .eq("stripe_account_id", account.id)
     .single();
 
-  if (fetchError || !profile) {
-    console.error(`Profile not found for Stripe account ${account.id}:`, fetchError);
+  if (isNotFound(fetchError, profile, `Profile for Stripe account ${account.id}`)) {
     return;
   }
 
@@ -263,7 +311,7 @@ async function handleAccountUpdated(
 
   if (updateError) {
     console.error(`Failed to update profile ${profile.id}:`, updateError);
-    return;
+    throw new Error(`Failed to update profile ${profile.id}`);
   }
 
   console.log(`Profile ${profile.id} stripe_verified set to ${isVerified}`);
@@ -343,7 +391,7 @@ async function sendPaymentConfirmationEmails(
       html: emailHtml,
     });
 
-    console.log(`Payment confirmation email sent to host ${hostProfile.email}`);
+    console.log(`Payment confirmation email sent for booking ${booking.id}`);
   } catch (error) {
     console.error("Failed to send confirmation emails:", error);
   }

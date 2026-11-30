@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import Stripe from 'stripe';
+import { getVerifiedUserId } from '@/lib/auth/server-auth';
 
 function getStripe() {
   return new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -27,9 +28,9 @@ export async function POST(request: NextRequest) {
       }
     );
 
-    const { data: { session } } = await supabaseAuth.auth.getSession();
+    const authUserId = await getVerifiedUserId(supabaseAuth);
 
-    if (!session) {
+    if (!authUserId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify the authenticated user matches the userId
-    if (session.user.id !== userId) {
+    if (authUserId !== userId) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
 
