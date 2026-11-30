@@ -1,0 +1,56 @@
+{
+  "id": "evt_sample_004",
+  "object": "event",
+  "api_version": "2025-10-29.clover",
+  "created": 1799436000,
+  "data": {
+    "object": {
+      "id": "acct_sample_002",
+      "object": "account",
+      "business_type": "individual",
+      "capabilities": {
+        "card_payments": "active",
+        "transfers": "active"
+      },
+      "charges_enabled": true,
+      "country": "US",
+      "created": 1799336000,
+      "default_currency": "usd",
+      "details_submitted": true,
+      "email": "worker.two@example.com",
+      "metadata": {},
+      "payouts_enabled": true,
+      "requirements": {
+        "alternatives": [],
+        "current_deadline": null,
+        "currently_due": [],
+        "disabled_reason": null,
+        "errors": [],
+        "eventually_due": [],
+        "past_due": [],
+        "pending_verification": []
+      },
+      "settings": {
+        "payouts": {
+          "schedule": {
+            "delay_days": 2,
+            "interval": "daily"
+          }
+        }
+      },
+      "type": "express"
+    },
+    "previous_attributes": {
+      "charges_enabled": false,
+      "details_submitted": false,
+      "payouts_enabled": false
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "account.updated"
+}

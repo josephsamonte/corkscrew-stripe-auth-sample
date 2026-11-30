@@ -1,0 +1,107 @@
+{
+  "profiles": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "host@example.com",
+      "first_name": "Sample",
+      "last_name": "Host",
+      "phone_number": "214-555-0101",
+      "role": "host",
+      "status": "approved",
+      "profile_photo_url": null,
+      "sms_consent": true,
+      "stripe_account_id": null,
+      "stripe_verified": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "email": "worker.one@example.com",
+      "first_name": "Sample",
+      "last_name": "Worker One",
+      "phone_number": "214-555-0102",
+      "role": "worker",
+      "status": "approved",
+      "profile_photo_url": null,
+      "sms_consent": true,
+      "stripe_account_id": "acct_sample_001",
+      "stripe_verified": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "email": "worker.two@example.com",
+      "first_name": "Sample",
+      "last_name": "Worker Two",
+      "phone_number": "214-555-0103",
+      "role": "worker",
+      "status": "approved",
+      "profile_photo_url": null,
+      "sms_consent": true,
+      "stripe_account_id": "acct_sample_002",
+      "stripe_verified": false
+    }
+  ],
+  "gigs": [
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "host_id": "00000000-0000-4000-8000-000000000001",
+      "event_title": "Sample Birthday Party",
+      "event_start": "2027-01-15T19:00:00-06:00",
+      "event_end": "2027-01-15T23:00:00-06:00",
+      "venue_name": null,
+      "street_address": "100 Example Street",
+      "city": "Dallas",
+      "state": "TX",
+      "hourly_rate": 40
+    }
+  ],
+  "bookings": [
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "gig_id": "00000000-0000-4000-8000-000000000011",
+      "host_id": "00000000-0000-4000-8000-000000000001",
+      "worker_id": "00000000-0000-4000-8000-000000000002",
+      "booking_status": "pending",
+      "payment_status": "pending",
+      "confirmation_status": "pending_confirmation",
+      "confirmation_deadline": "2027-01-14T19:00:00-06:00",
+      "confirmed_at": null,
+      "stripe_payment_intent_id": "pi_sample_001",
+      "total_payment": 17600,
+      "worker_payout_cents": 14720,
+      "created_at": "2027-01-09T14:20:00-06:00",
+      "updated_at": "2027-01-09T14:20:00-06:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "gig_id": "00000000-0000-4000-8000-000000000011",
+      "host_id": "00000000-0000-4000-8000-000000000001",
+      "worker_id": "00000000-0000-4000-8000-000000000003",
+      "booking_status": "pending",
+      "payment_status": "pending",
+      "confirmation_status": "pending_confirmation",
+      "confirmation_deadline": "2027-01-14T19:00:00-06:00",
+      "confirmed_at": null,
+      "stripe_payment_intent_id": "pi_sample_002",
+      "total_payment": 17600,
+      "worker_payout_cents": 14720,
+      "created_at": "2027-01-09T14:26:40-06:00",
+      "updated_at": "2027-01-09T14:26:40-06:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "gig_id": "00000000-0000-4000-8000-000000000011",
+      "host_id": "00000000-0000-4000-8000-000000000001",
+      "worker_id": "00000000-0000-4000-8000-000000000002",
+      "booking_status": "cancelled",
+      "payment_status": "pending",
+      "confirmation_status": "pending_confirmation",
+      "confirmation_deadline": "2027-01-14T19:00:00-06:00",
+      "confirmed_at": null,
+      "stripe_payment_intent_id": "pi_sample_003",
+      "total_payment": 17600,
+      "worker_payout_cents": 14720,
+      "created_at": "2027-01-09T14:33:20-06:00",
+      "updated_at": "2027-01-09T14:33:20-06:00"
+    }
+  ]
+}
